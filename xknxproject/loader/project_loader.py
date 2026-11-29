@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from xml.etree import ElementTree
 
@@ -11,6 +12,7 @@ from xknxproject.models import (
     ChannelNode,
     ComObjectInstanceRef,
     DeviceInstance,
+    FolderNode,
     GroupAddressStyle,
     IPConfig,
     KNXMasterData,
@@ -30,6 +32,8 @@ from xknxproject.models import (
 )
 from xknxproject.util import get_dpt_type, parse_dpt_types, parse_xml_flag
 from xknxproject.zip import KNXProjContents
+
+_LOGGER = logging.getLogger("xknxproject.log")
 
 
 class ProjectLoader:
@@ -280,13 +284,6 @@ class _TopologyLoader:
             if (add_addr := address_elem.get("Address")) is not None
         ]
 
-        com_obj_inst_refs = [
-            self._create_com_object_instance(elem)
-            for elem in device_element.findall(
-                "{*}ComObjectInstanceRefs/{*}ComObjectInstanceRef"
-            )
-        ]
-
         module_instances = [
             module_instance
             for mi_elem in device_element.findall(
@@ -295,20 +292,28 @@ class _TopologyLoader:
             if (module_instance := self._create_module_instance(mi_elem)) is not None
         ]
 
-        channels = []
-        for channel_node_elem in device_element.findall(
-            "{*}GroupObjectTree//{*}Nodes/{*}Node[@Type='Channel']"
+        com_obj_inst_refs: list[ComObjectInstanceRef] = []
+        for elem in device_element.findall(
+            "{*}ComObjectInstanceRefs/{*}ComObjectInstanceRef"
         ):
-            if not (_gos := channel_node_elem.get("GroupObjectInstances")):
-                # parse only used channels
-                continue
-            channels.append(
-                ChannelNode(
-                    ref_id=channel_node_elem.get("RefId"),  # type: ignore[arg-type]
-                    name=channel_node_elem.get("Text", ""),
-                    group_object_instances=_gos.split(" "),
+            com_object_instance = self._create_com_object_instance(elem)
+            if self._is_module_leftover(com_object_instance, module_instances):
+                # links of a leftover are not exported - worth a warning
+                _LOGGER.log(
+                    logging.WARNING if com_object_instance.links else logging.DEBUG,
+                    "Skipping ComObjectInstanceRef %s of device %s: "
+                    "its ModuleInstance does not exist. Links: %s",
+                    com_object_instance.ref_id,
+                    device_element.get("Id"),
+                    " ".join(com_object_instance.links) or None,
                 )
-            )
+                continue
+            com_obj_inst_refs.append(com_object_instance)
+
+        channels: list[ChannelNode] = []
+        group_object_tree = self._parse_group_object_tree_nodes(
+            device_element.find("{*}GroupObjectTree"), channels
+        )
 
         parameter_instances = {}
         for param_instance_node in device_element.findall(
@@ -334,6 +339,7 @@ class _TopologyLoader:
             manufacturer=product_ref.split("_", 1)[0],
             additional_addresses=additional_addresses,
             channels=channels,
+            group_object_tree=group_object_tree,
             com_object_instance_refs=com_obj_inst_refs,
             module_instances=module_instances,
             parameter_instance_refs=parameter_instances,
@@ -389,6 +395,55 @@ class _TopologyLoader:
 
         return links.split(" ")
 
+    @staticmethod
+    def _parse_group_object_tree_nodes(
+        parent_element: ElementTree.Element | None,
+        channels: list[ChannelNode],
+    ) -> list[ChannelNode | FolderNode]:
+        """
+        Parse the nodes of a GroupObjectTree recursively.
+
+        Returns the used nodes below `parent_element` and appends every used
+        channel - regardless of its depth - to `channels`. A node is used if it
+        or one of its child nodes lists a GroupObjectInstance.
+        """
+        nodes: list[ChannelNode | FolderNode] = []
+        if parent_element is None:
+            return nodes
+        for node_elem in parent_element.findall("{*}Nodes/{*}Node"):
+            # the channel has to precede its child channels in `channels`
+            child_channels: list[ChannelNode] = []
+            child_nodes = _TopologyLoader._parse_group_object_tree_nodes(
+                node_elem, child_channels
+            )
+            group_object_instances = (
+                _gos.split(" ")
+                if (_gos := node_elem.get("GroupObjectInstances"))
+                else []
+            )
+            if not group_object_instances and not child_nodes:
+                # parse only used nodes
+                continue
+            node: ChannelNode | FolderNode
+            if node_elem.get("Type") == "Channel":
+                node = ChannelNode(
+                    ref_id=node_elem.get("RefId"),  # type: ignore[arg-type]
+                    name=node_elem.get("Text", ""),
+                    group_object_instances=group_object_instances,
+                    nodes=child_nodes,
+                )
+                channels.append(node)
+            else:
+                node = FolderNode(
+                    ref_id=node_elem.get("RefId"),  # type: ignore[arg-type]
+                    name=node_elem.get("Text", ""),
+                    group_object_instances=group_object_instances,
+                    nodes=child_nodes,
+                )
+            channels.extend(child_channels)
+            nodes.append(node)
+        return nodes
+
     def _create_com_object_instance(
         self,
         com_object: ElementTree.Element,
@@ -426,6 +481,26 @@ class _TopologyLoader:
             channel=com_object.get("ChannelId"),
             links=links,
             priority=com_object.get("Priority"),
+        )
+
+    @staticmethod
+    def _is_module_leftover(
+        com_object_instance: ComObjectInstanceRef,
+        module_instances: list[ModuleInstance],
+    ) -> bool:
+        """
+        Return True for an object of a module instance the device does not have.
+
+        ETS may keep a ``ComObjectInstanceRef`` holding changed attributes (eg.
+        flags) or even links when the ``ModuleInstance`` it belongs to is removed
+        again - like by a parameter change no longer instantiating the module.
+        Such an object is not part of the device anymore: without its module
+        instance neither the number nor the module arguments of its texts can
+        be resolved.
+        """
+        return com_object_instance.ref_id.startswith("MD-") and not any(
+            com_object_instance.ref_id.startswith(f"{module_instance.identifier}_")
+            for module_instance in module_instances
         )
 
     def _create_module_instance(
@@ -588,7 +663,7 @@ def load_project_info(tree: ElementTree.ElementTree) -> XMLProjectInformation:
             contract_number=info_node.get("ContractNumber", ""),
             comment=info_node.get("Comment", ""),
             group_address_style=GroupAddressStyle(info_node.get("GroupAddressStyle")),
-            guid=info_node.get("Guid"),  # type: ignore[arg-type]
+            guid=info_node.get("Guid"),
             created_by=created_by,
             schema_version=schema_version,
             tool_version=tool_version,

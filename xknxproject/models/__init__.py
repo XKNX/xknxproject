@@ -11,6 +11,7 @@ from .knxproject import (
     Function,
     GroupAddress,
     GroupAddressRef,
+    GroupObjectTreeNode,
     GroupRange,
     IPConfig,
     KNXProject,
@@ -23,6 +24,7 @@ from .knxproject import (
 from .models import (
     ApplicationProgram,
     ApplicationProgramChannel,
+    ApplicationProgramParameterBlock,
     ParameterInstanceRef,
     Allocator,
     ChannelNode,
@@ -30,6 +32,7 @@ from .models import (
     ComObjectInstanceRef,
     ComObjectRef,
     DeviceInstance,
+    FolderNode,
     HardwareToPrograms,
     KNXMasterData,
     ModuleInstance,
