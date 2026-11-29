@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterator
 import html
 import logging
 from operator import attrgetter
@@ -21,15 +22,18 @@ from xknxproject.models import (
     ApplicationProgram,
     Area,
     Channel,
+    ChannelNode,
     CommunicationObject,
     Device,
     DeviceInstance,
     DeviceSecurity,
     Flags,
+    FolderNode,
     Function,
     GroupAddress,
     GroupAddressRef,
     GroupAddressStyle,
+    GroupObjectTreeNode,
     GroupRange,
     HardwareToPrograms,
     KNXProject,
@@ -115,6 +119,84 @@ def _convert_functions(function: XMLFunction) -> Function:
         space_id=function.space_id,
         usage_text=function.usage_text,
     )
+
+
+def _transform_group_object_tree(
+    nodes: list[ChannelNode | FolderNode],
+    individual_address: str,
+    communication_object_ids: set[str],
+) -> list[GroupObjectTreeNode]:
+    """
+    Convert the nodes of a devices GroupObjectTree recursively.
+
+    Only communication objects of `communication_object_ids` - those exported
+    in `communication_objects` - are listed. Nodes left without any, in
+    themselves and below, are omitted.
+    """
+    result: list[GroupObjectTreeNode] = []
+    for node in nodes:
+        node_communication_object_ids = [
+            com_object_id
+            for go_instance_id in node.group_object_instances
+            if (com_object_id := f"{individual_address}/{go_instance_id}")
+            in communication_object_ids
+        ]
+        child_nodes = _transform_group_object_tree(
+            node.nodes, individual_address, communication_object_ids
+        )
+        if not node_communication_object_ids and not child_nodes:
+            continue
+        result.append(
+            GroupObjectTreeNode(
+                type="Channel" if isinstance(node, ChannelNode) else "Folder",
+                identifier=node.ref_id,
+                name=node.name,
+                communication_object_ids=node_communication_object_ids,
+                nodes=child_nodes,
+            )
+        )
+    return result
+
+
+def _folder_group_object_instances(
+    nodes: list[ChannelNode | FolderNode],
+) -> Iterator[str]:
+    """
+    Iterate the group object instances listed in folders of `nodes`, nested.
+
+    Folders of channels below are not descended into - their objects belong to
+    that channel.
+    """
+    for node in nodes:
+        if isinstance(node, FolderNode):
+            yield from node.group_object_instances
+            yield from _folder_group_object_instances(node.nodes)
+
+
+def _group_object_channels(
+    nodes: list[ChannelNode | FolderNode], channel: str | None = None
+) -> dict[str, str]:
+    """
+    Map the group object instances of `nodes` to the nearest channel above them.
+
+    Objects of nodes outside any channel - folders directly below the device -
+    are not included.
+    """
+    result: dict[str, str] = {}
+    for node in nodes:
+        node_channel = node.ref_id if isinstance(node, ChannelNode) else channel
+        if node_channel is not None:
+            result |= dict.fromkeys(node.group_object_instances, node_channel)
+        result |= _group_object_channels(node.nodes, node_channel)
+    return result
+
+
+def _channel_ids(nodes: list[GroupObjectTreeNode]) -> Iterator[str]:
+    """Iterate the identifiers of all channels in an exported GroupObjectTree."""
+    for node in nodes:
+        if node["type"] == "Channel":
+            yield node["identifier"]
+        yield from _channel_ids(node["nodes"])
 
 
 def _recursive_convert_spaces(spaces: list[XMLSpace]) -> dict[str, Space]:
@@ -383,6 +465,8 @@ class XMLParser:
         devices_dict: dict[str, Device] = {}
         for device in self.devices:
             device_com_objects: list[str] = []
+            # ETS leaves "ChannelId" unset for some objects, e.g. of sub-modules
+            tree_channels = _group_object_channels(device.group_object_tree)
             for com_object in device.com_object_instance_refs:
                 if not com_object.links:
                     continue
@@ -405,7 +489,7 @@ class XMLParser:
                     device_address=device.individual_address,
                     device_application=device.application_program_ref,
                     module_def=com_object.module,
-                    channel=com_object.channel,
+                    channel=com_object.channel or tree_channels.get(com_object.ref_id),
                     dpts=com_object.datapoint_types,
                     object_size=com_object.object_size,  # type: ignore[typeddict-item]
                     flags=Flags(
@@ -424,17 +508,35 @@ class XMLParser:
                 )
                 device_com_objects.append(com_object_key)
 
+            linked_com_object_ids = set(device_com_objects)
+            group_object_tree = _transform_group_object_tree(
+                device.group_object_tree,
+                individual_address=device.individual_address,
+                communication_object_ids=linked_com_object_ids,
+            )
+            # a channel is exported if one of its communication objects is, or one
+            # of a channel below it - as a node of `group_object_tree` then
+            tree_channel_ids = set(_channel_ids(group_object_tree))
             channels = {
                 channel.ref_id: Channel(
                     identifier=channel.ref_id,
                     name=channel.name,
                     communication_object_ids=[
-                        f"{device.individual_address}/{go_instance_id}"
-                        for go_instance_id in channel.group_object_instances
+                        com_object_id
+                        for go_instance_id in (
+                            *channel.group_object_instances,
+                            *_folder_group_object_instances(channel.nodes),
+                        )
+                        if (
+                            com_object_id
+                            := f"{device.individual_address}/{go_instance_id}"
+                        )
+                        in linked_com_object_ids
                     ],
                     functional_blocks=channel.functional_blocks,
                 )
                 for channel in device.channels
+                if channel.ref_id in tree_channel_ids
             }
 
             devices_dict[device.individual_address] = Device(
@@ -453,6 +555,7 @@ class XMLParser:
                 trade_id=device.trade_id,
                 communication_object_ids=device_com_objects,
                 channels=channels,
+                group_object_tree=group_object_tree,
                 serial_number=device.serial_number,
                 last_download=device.last_download,
                 individual_address_loaded=device.individual_address_loaded,
