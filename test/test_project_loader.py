@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+import re
 from unittest.mock import Mock
 from xml.etree import ElementTree
 from zipfile import Path as ZipPath, ZipFile
 
+import pytest
+
+from xknxproject import XKNXProj
 from xknxproject.loader.application_program_loader import ApplicationProgramLoader
 from xknxproject.loader.project_loader import _LocationLoader
 from xknxproject.models import (
@@ -26,10 +31,12 @@ from .conftest import build_devices
 _NS = "http://knx.org/xml/project/21"
 
 
-def _load_locations(locations_xml: str, devices: list[DeviceInstance]) -> None:
-    """Load an ETS 6 `Locations` element, which sets `space_id` of the devices."""
+def _load_locations(
+    locations_xml: str, devices: list[DeviceInstance], schema_version: int = 21
+) -> None:
+    """Load a `Locations` element, which sets `space_id` of the devices."""
     knx_proj_contents = Mock(spec=KNXProjContents)
-    knx_proj_contents.is_ets4_project.return_value = False
+    knx_proj_contents.schema_version = schema_version
     knx_master_data = KNXMasterData(
         function_type_names={},
         manufacturer_names={},
@@ -39,6 +46,67 @@ def _load_locations(locations_xml: str, devices: list[DeviceInstance]) -> None:
     _LocationLoader(knx_proj_contents, knx_master_data, devices).load(
         ElementTree.fromstring(locations_xml), functions=[]
     )
+
+
+def _with_schema_version(source: Path, target: Path, schema_version: int) -> Path:
+    """
+    Copy a project, renaming what an older schema version names differently.
+
+    The locations are `Buildings` and `BuildingPart` elements up to schema version 13.
+    """
+    with ZipFile(source) as original, ZipFile(target, "w") as converted:
+        for name in original.namelist():
+            content = original.read(name)
+            if name.endswith(".xml"):
+                content = re.sub(
+                    rb"knx\.org/xml/project/\d+",
+                    b"knx.org/xml/project/%d" % schema_version,
+                    content,
+                )
+            if name.endswith("/0.xml") and schema_version < 14:
+                content = re.sub(rb"<(/?)Locations\b", rb"<\1Buildings", content)
+                content = re.sub(rb"<(/?)Space\b", rb"<\1BuildingPart", content)
+            converted.writestr(name, content)
+    return target
+
+
+@pytest.mark.parametrize("schema_version", [12, 13, 14])
+def test_locations_of_early_ets5_projects(tmp_path: Path, schema_version: int) -> None:
+    """Spaces and functions are read with the element names of the schema version."""
+    source = RESOURCES_PATH / "testprojekt-ets6-functions.knxproj"
+    expected = XKNXProj(source).parse()
+    assert expected["locations"]
+    assert expected["functions"]
+
+    project = XKNXProj(
+        _with_schema_version(source, tmp_path / "project.knxproj", schema_version)
+    ).parse()
+
+    assert project["info"]["schema_version"] == str(schema_version)
+    assert project["locations"] == expected["locations"]
+    assert project["functions"] == expected["functions"]
+
+
+@pytest.mark.parametrize("schema_version", [11, 12, 13])
+def test_device_space_id_from_building_parts(schema_version: int) -> None:
+    """Devices map to the `BuildingPart` listing them in projects before ETS 5.6."""
+    devices = build_devices(("P-1_DI-9", 9), ("P-1_DI-1", 1))
+    _load_locations(
+        f"""
+        <Buildings xmlns="http://knx.org/xml/project/{schema_version}">
+          <BuildingPart Id="P-1_BP-1" Name="Haus" Type="Building">
+            <DeviceInstanceRef RefId="P-1_DI-9" />
+            <BuildingPart Id="P-1_BP-2" Name="Küche" Type="Room">
+              <DeviceInstanceRef RefId="P-1_DI-1" />
+            </BuildingPart>
+          </BuildingPart>
+        </Buildings>
+        """,
+        devices,
+        schema_version,
+    )
+
+    assert [device.space_id for device in devices] == ["P-1_BP-1", "P-1_BP-2"]
 
 
 def test_device_space_id_is_the_listing_space() -> None:
