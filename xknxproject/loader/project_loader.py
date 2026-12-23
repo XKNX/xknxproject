@@ -6,7 +6,7 @@ import logging
 import re
 from xml.etree import ElementTree
 
-from xknxproject.const import ETS_5_7_SCHEMA_VERSION
+from xknxproject.const import ETS_5_6_SCHEMA_VERSION, ETS_5_7_SCHEMA_VERSION
 from xknxproject.exceptions import UnexpectedDataError
 from xknxproject.models import (
     ChannelNode,
@@ -94,9 +94,11 @@ class ProjectLoader:
                 for line in area.lines:
                     devices.extend(line.devices)
 
-            # ETS4 has a different naming for locations than ETS5/6
+            # Locations are named differently before ETS 5.6 (up to schema version 13)
             element_name = (
-                "Buildings" if knx_proj_contents.is_ets4_project() else "Locations"
+                "Buildings"
+                if knx_proj_contents.schema_version < ETS_5_6_SCHEMA_VERSION
+                else "Locations"
             )
 
             location_loader = _LocationLoader(
@@ -501,7 +503,9 @@ class _LocationLoader:
         """Initialize the LocationLoader."""
         self.knx_master_data = knx_master_data
         self._element_name = (
-            "BuildingPart" if knx_proj_contents.is_ets4_project() else "Space"
+            "BuildingPart"
+            if knx_proj_contents.schema_version < ETS_5_6_SCHEMA_VERSION
+            else "Space"
         )
         # keyed by the device instance Id, which DeviceInstanceRef refers to; an
         # individual address is not unique in a project with an address conflict
