@@ -14,7 +14,11 @@ from xknxproject.exceptions import (
     ProjectNotFoundException,
 )
 from xknxproject.zip import extract
-from xknxproject.zip.extractor import ArchivePath, _generate_ets6_zip_password
+from xknxproject.zip.extractor import (
+    ArchivePath,
+    _find_project,
+    _generate_ets6_zip_password,
+)
 
 if sys.version_info >= (3, 11):
     from importlib.resources.abc import Traversable
@@ -127,23 +131,35 @@ def test_extract_without_signature(
 
 
 def test_archive_without_project(tmp_path: Path) -> None:
-    """Test an archive that holds no project - eg. a product file."""
-    with zipfile.ZipFile(xknx_test_project_ets5) as source_zip:
-        project_entries = [
-            name for name in source_zip.namelist() if name.startswith("P-")
-        ]
-    assert project_entries
+    """Test an archive that holds no project data - only its signature file."""
     no_project = tmp_path / "no_project.knxproj"
     with (
         zipfile.ZipFile(xknx_test_project_ets5) as source_zip,
         zipfile.ZipFile(no_project, "w", zipfile.ZIP_DEFLATED) as target_zip,
     ):
         for info in source_zip.infolist():
-            if info.filename not in project_entries:
+            if not info.filename.startswith("P-01D2/"):
                 target_zip.writestr(info, source_zip.read(info))
+        assert "P-01D2.signature" in target_zip.namelist()
 
     with raises(ProjectNotFoundException), extract(no_project):
         pass
+
+
+@pytest.mark.parametrize(
+    ("project_path", "expected"),
+    [
+        (xknx_test_project_ets5, ("P-01D2", False)),
+        (xknx_test_project_ets4, ("P-0600", False)),
+        (xknx_test_project_protected_ets4, ("P-0600", True)),
+        (xknx_test_project_protected_ets5, ("P-0242", True)),
+        (xknx_test_project_protected_ets6, ("P-04BF", True)),
+    ],
+)
+def test_find_project(project_path: Path, expected: tuple[str, bool]) -> None:
+    """Test getting the project id and its protection from the archive."""
+    with zipfile.ZipFile(project_path) as project_zip:
+        assert _find_project(project_zip) == expected
 
 
 def test_wrong_password_ets5() -> None:

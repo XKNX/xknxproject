@@ -200,19 +200,13 @@ def extract(
     _LOGGER.debug('Opening KNX Project file "%s"', archive_path)
     try:
         with ZipFile(archive_path, mode="r") as zip_archive:
-            project_id = _get_project_id(zip_archive)
+            project_id, password_protected = _find_project(zip_archive)
             xml_namespace = _get_xml_namespace(zip_archive)
-
-            password_protected: bool
-            try:
-                protected_info = zip_archive.getinfo(name=project_id + ".zip")
-            except KeyError:
-                _LOGGER.debug("Project %s is not password protected", project_id)
-                password_protected = False
-                # move yield out of except block to clear exception context
-            else:
-                _LOGGER.debug("Project %s is password protected", project_id)
-                password_protected = True
+            _LOGGER.debug(
+                "Project %s is %spassword protected",
+                project_id,
+                "" if password_protected else "not ",
+            )
 
             if not password_protected:
                 yield KNXProjContents(
@@ -225,7 +219,10 @@ def extract(
             # Password protected project
             schema_version = _get_schema_version(xml_namespace)
             with _extract_protected_project_file(
-                zip_archive, protected_info, password, schema_version
+                zip_archive,
+                zip_archive.getinfo(f"{project_id}.zip"),
+                password,
+                schema_version,
             ) as project_zip:
                 # ZipPath is not supported by pyzipper thus KNXProjContents
                 # uses an ArchivePath for the project folder
@@ -257,24 +254,31 @@ def extract(
         ) from exception
 
 
-# the project folder "P-XXXX/", its protected form "P-XXXX.zip" or its signature
-_PROJECT_ID_PATTERN = re.compile(r"(P-[^/.]+)(?:/|\.zip$|\.signature$)")
+# the project folder "P-XXXX/..." or its protected form - the archive "P-XXXX.zip"
+_PROJECT_PATTERN = re.compile(r"(P-[^/.]+)(/|\.zip$)")
 
 
-def _get_project_id(zip_archive: ZipFile) -> str:
+def _find_project(zip_archive: ZipFile) -> tuple[str, bool]:
     """
-    Get the project id.
+    Return the project id and whether the project is password protected.
 
-    It is taken from the project folder, the nested archive of a protected
-    project or the signature file - whichever is found first. The signature
-    file is only needed by ETS to import a project, so files written by other
-    tools may not have one.
+    A protected project is stored as a nested archive "P-XXXX.zip", an
+    unprotected one as a folder "P-XXXX/". The signature file "P-XXXX.signature"
+    is not considered - it is only needed by ETS to import a project, so files
+    written by other tools may not have one.
     """
+    unprotected_id: str | None = None
     for filename in zip_archive.namelist():
-        if match := _PROJECT_ID_PATTERN.match(filename):
-            return match.group(1)
+        if not (match := _PROJECT_PATTERN.match(filename)):
+            continue
+        if match.group(2) != "/":
+            return match.group(1), True
+        if unprotected_id is None:
+            unprotected_id = match.group(1)
 
-    raise ProjectNotFoundException("Project not found in archive.")
+    if unprotected_id is None:
+        raise ProjectNotFoundException("Project not found in archive.")
+    return unprotected_id, False
 
 
 @contextmanager
