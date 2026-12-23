@@ -8,9 +8,17 @@ import zipfile
 import pytest
 from pytest import raises
 
-from xknxproject.exceptions import InvalidPasswordException, InvalidProjectArchive
+from xknxproject.exceptions import (
+    InvalidPasswordException,
+    InvalidProjectArchive,
+    ProjectNotFoundException,
+)
 from xknxproject.zip import extract
-from xknxproject.zip.extractor import ArchivePath, _generate_ets6_zip_password
+from xknxproject.zip.extractor import (
+    ArchivePath,
+    _find_project,
+    _generate_ets6_zip_password,
+)
 
 if sys.version_info >= (3, 11):
     from importlib.resources.abc import Traversable
@@ -76,6 +84,82 @@ def test_extract_protected_knx_project_ets6() -> None:
 
     with raises(ValueError):
         knx_project_contents.root.read("P-04BF.signature")
+
+
+def _remove_entries(source: Path, suffix: str, target: Path) -> Path:
+    """Copy a project file without the entries ending with `suffix`."""
+    with (
+        zipfile.ZipFile(source) as source_zip,
+        zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as target_zip,
+    ):
+        for info in source_zip.infolist():
+            if not info.filename.endswith(suffix):
+                target_zip.writestr(info, source_zip.read(info))
+    return target
+
+
+@pytest.mark.parametrize(
+    ("project_path", "password", "project_id"),
+    [
+        (xknx_test_project_ets5, None, "P-01D2"),
+        (xknx_test_project_ets4, None, "P-0600"),
+        (xknx_test_project_protected_ets5, "test", "P-0242"),
+        (xknx_test_project_protected_ets6, "test", "P-04BF"),
+    ],
+)
+def test_extract_without_signature(
+    tmp_path: Path, project_path: Path, password: str | None, project_id: str
+) -> None:
+    """Test reading a project that has no signature files - eg. not written by ETS."""
+    unsigned = _remove_entries(
+        project_path, ".signature", tmp_path / "unsigned.knxproj"
+    )
+    with zipfile.ZipFile(unsigned) as unsigned_zip:
+        assert f"{project_id}.signature" not in unsigned_zip.namelist()
+
+    with (
+        extract(project_path, password) as signed_contents,
+        extract(unsigned, password) as contents,
+    ):
+        with (
+            signed_contents.open_project_0() as signed_0,
+            contents.open_project_0() as proj_0,
+        ):
+            assert proj_0.read() == signed_0.read()
+        with contents.open_project_meta() as project_meta:
+            assert project_meta.read()
+
+
+def test_archive_without_project(tmp_path: Path) -> None:
+    """Test an archive that holds no project data - only its signature file."""
+    no_project = tmp_path / "no_project.knxproj"
+    with (
+        zipfile.ZipFile(xknx_test_project_ets5) as source_zip,
+        zipfile.ZipFile(no_project, "w", zipfile.ZIP_DEFLATED) as target_zip,
+    ):
+        for info in source_zip.infolist():
+            if not info.filename.startswith("P-01D2/"):
+                target_zip.writestr(info, source_zip.read(info))
+        assert "P-01D2.signature" in target_zip.namelist()
+
+    with raises(ProjectNotFoundException), extract(no_project):
+        pass
+
+
+@pytest.mark.parametrize(
+    ("project_path", "expected"),
+    [
+        (xknx_test_project_ets5, ("P-01D2", False)),
+        (xknx_test_project_ets4, ("P-0600", False)),
+        (xknx_test_project_protected_ets4, ("P-0600", True)),
+        (xknx_test_project_protected_ets5, ("P-0242", True)),
+        (xknx_test_project_protected_ets6, ("P-04BF", True)),
+    ],
+)
+def test_find_project(project_path: Path, expected: tuple[str, bool]) -> None:
+    """Test getting the project id and its protection from the archive."""
+    with zipfile.ZipFile(project_path) as project_zip:
+        assert _find_project(project_zip) == expected
 
 
 def test_wrong_password_ets5() -> None:
