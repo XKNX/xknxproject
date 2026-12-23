@@ -257,13 +257,24 @@ def extract(
         ) from exception
 
 
-def _get_project_id(zip_archive: ZipFile) -> str:
-    """Get the project id."""
-    for info in zip_archive.infolist():
-        if info.filename.startswith("P-") and info.filename.endswith(".signature"):
-            return info.filename.removesuffix(".signature")
+# the project folder "P-XXXX/", its protected form "P-XXXX.zip" or its signature
+_PROJECT_ID_PATTERN = re.compile(r"(P-[^/.]+)(?:/|\.zip$|\.signature$)")
 
-    raise ProjectNotFoundException("Signature file not found.")
+
+def _get_project_id(zip_archive: ZipFile) -> str:
+    """
+    Get the project id.
+
+    It is taken from the project folder, the nested archive of a protected
+    project or the signature file - whichever is found first. The signature
+    file is only needed by ETS to import a project, so files written by other
+    tools may not have one.
+    """
+    for filename in zip_archive.namelist():
+        if match := _PROJECT_ID_PATTERN.match(filename):
+            return match.group(1)
+
+    raise ProjectNotFoundException("Project not found in archive.")
 
 
 @contextmanager
