@@ -17,7 +17,11 @@ import zlib
 
 import pyzipper
 
-from xknxproject.const import ETS_4_2_SCHEMA_VERSION, ETS_6_SCHEMA_VERSION
+from xknxproject.const import (
+    ETS_4_2_SCHEMA_VERSION,
+    ETS_5_6_SCHEMA_VERSION,
+    ETS_6_SCHEMA_VERSION,
+)
 from xknxproject.exceptions import (
     InvalidPasswordException,
     InvalidProjectArchive,
@@ -58,6 +62,14 @@ class KNXProjContents:
     def is_ets4_project(self) -> bool:
         """Check if the project is an ETS4 project."""
         return self.schema_version <= ETS_4_2_SCHEMA_VERSION
+
+    def uses_building_parts(self) -> bool:
+        """
+        Check if locations are stored as `Buildings` / `BuildingPart`.
+
+        ETS 5.6 (schema version 14) renamed them to `Locations` / `Space`.
+        """
+        return self.schema_version < ETS_5_6_SCHEMA_VERSION
 
     def open_project_0(self) -> IO[bytes]:
         """Open the project 0.xml file."""
