@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 import re
-from unittest.mock import Mock
 from xml.etree import ElementTree
 from zipfile import Path as ZipPath, ZipFile
 
@@ -35,8 +35,13 @@ def _load_locations(
     locations_xml: str, devices: list[DeviceInstance], schema_version: int = 21
 ) -> None:
     """Load a `Locations` element, which sets `space_id` of the devices."""
-    knx_proj_contents = Mock(spec=KNXProjContents)
-    knx_proj_contents.schema_version = schema_version
+    empty_archive = ZipFile(io.BytesIO(), "w")
+    knx_proj_contents = KNXProjContents(
+        root_zip=empty_archive,
+        project_archive=empty_archive,
+        project_relative_path="",
+        xml_namespace=f"http://knx.org/xml/project/{schema_version}",
+    )
     knx_master_data = KNXMasterData(
         function_type_names={},
         manufacturer_names={},
