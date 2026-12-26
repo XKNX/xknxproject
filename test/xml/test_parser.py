@@ -17,6 +17,7 @@ from xknxproject.loader import (
 from xknxproject.models import ParameterInstanceRef, Product, SpaceType, XMLSpace
 from xknxproject.xml.parser import (
     XMLParser,
+    _comment_text,
     _recursive_convert_spaces,
     _text_parameter,
 )
@@ -370,3 +371,47 @@ def test_text_parameter_value(value: str | None, expected: str | None) -> None:
         "identifier": "P-1_R-1",
         "value": expected,
     }
+
+
+@pytest.mark.parametrize(
+    ("comment", "expected"),
+    [
+        ("", ""),
+        ("plain &amp; simple", "plain & simple"),
+        (r"{\rtf1\ansi\ansicpg1252 K\'fcche}", "Küche"),
+        # a byte the code page does not have
+        (r"{\rtf1\ansi\ansicpg1252 K\'fcche \'81}", "Küche \ufffd"),
+        # RTF holds an emoji as two surrogates
+        (r"{\rtf1\ansi\uc1 Light \u-10179?\u-8704?}", "Light \U0001f600"),
+        # half of an emoji
+        (r"{\rtf1\ansi\uc1 Light \u-10179?}", "Light \ufffd"),
+    ],
+)
+def test_comment_text(
+    comment: str, expected: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Comments are converted to plain text."""
+    assert _comment_text(comment, "1/2/3") == expected
+    assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    "comment",
+    [
+        pytest.param(
+            r"{\rtf1{\fonttbl{\f0\fcharset78 Osaka;}}\f0 K\'fcche}",
+            id="character_set_unknown_to_python",
+        ),
+        pytest.param(r"{\rtf1\ansi\uc K\'fcche}", id="control_word_without_number"),
+        pytest.param(r"{\rtf1\ansi\u1114112?}", id="no_unicode_character"),
+        pytest.param(r"{\rtf1\ansi\u9999999999?}", id="number_too_large"),
+    ],
+)
+def test_unreadable_comment_is_left_out(
+    comment: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A comment that can not be converted is empty and logs a warning."""
+    assert _comment_text(comment, "1/2/3") == ""
+    (record,) = caplog.records
+    assert record.levelno == logging.WARNING
+    assert "1/2/3" in record.getMessage()
