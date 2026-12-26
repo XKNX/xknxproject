@@ -1,11 +1,11 @@
 -r requirements_production.txt
-pre-commit==4.6.2
-pylint==4.1.4
+pre-commit==4.7.0
+pylint==4.2.1
 pytest==9.2.0
 pytest-cov==7.1.0
 pytest-icdiff==0.9
-ruff==0.17.6
+ruff==0.17.8
 setuptools==84.2.1
-tox==4.65.0
+tox==4.71.1
 tox-gh-actions==3.5.1
-mypy==2.4.1
+mypy==2.5.0
