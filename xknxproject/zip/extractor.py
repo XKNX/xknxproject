@@ -6,11 +6,12 @@ import base64
 from collections.abc import Iterator
 from contextlib import contextmanager
 import hashlib
+from importlib.resources.abc import Traversable
 import io
 import logging
+import os
 from pathlib import Path
 import re
-import sys
 from typing import IO, Any, Literal, overload
 from zipfile import BadZipFile, Path as ZipPath, ZipFile, ZipInfo
 import zlib
@@ -28,12 +29,6 @@ from xknxproject.exceptions import (
     ProjectNotFoundException,
     UnexpectedFileContent,
 )
-
-if sys.version_info >= (3, 11):
-    from importlib.resources.abc import Traversable
-else:
-    # the location before Python 3.11
-    from importlib.abc import Traversable  # pylint: disable=deprecated-class
 
 _LOGGER = logging.getLogger("xknxproject.log")
 
@@ -103,9 +98,12 @@ class ArchivePath(Traversable):
         """Return the last part of the path."""
         return self._at.rpartition("/")[2]
 
-    def joinpath(self, *descendants: str) -> ArchivePath:
+    def joinpath(self, *descendants: str | os.PathLike[str]) -> ArchivePath:
         """Return the path of `descendants` in this folder."""
-        return ArchivePath(self._archive, "/".join((self._at, *descendants)))
+        return ArchivePath(
+            self._archive,
+            "/".join((self._at, *(os.fspath(part) for part in descendants))),
+        )
 
     def __repr__(self) -> str:
         """Return a representation of the path."""
@@ -159,7 +157,8 @@ class ArchivePath(Traversable):
     @overload
     def open(self, mode: Literal["rb"]) -> IO[bytes]: ...
 
-    def open(
+    # only the arguments used for reading an archive are supported
+    def open(  # pylint: disable=arguments-differ
         self,
         mode: str = "r",
         *,
