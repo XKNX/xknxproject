@@ -270,6 +270,11 @@ def _recursive_convert_group_range(
     }
 
 
+def _individual_address_key(individual_address: str) -> tuple[int, ...]:
+    """Return a key sorting individual addresses by area > line > device."""
+    return tuple(int(part) for part in individual_address.split("."))
+
+
 class XMLParser:
     """Class that parses XMLs and returns useful information."""
 
@@ -403,18 +408,14 @@ class XMLParser:
 
         def recursive_sort_spaces(spaces: list[XMLSpace]) -> None:
             for _space in spaces:
-                _space.devices.sort(
-                    key=lambda ia: tuple(ia.split("."))  # area > line > device
-                )
+                _space.devices.sort(key=_individual_address_key)
                 recursive_sort_spaces(_space.spaces)
 
         recursive_sort_spaces(self.spaces)
 
         def recursive_sort_trades(trades: list[XMLTrade]) -> None:
             for _trade in trades:
-                _trade.devices.sort(
-                    key=lambda ia: tuple(ia.split("."))  # area > line > device
-                )
+                _trade.devices.sort(key=_individual_address_key)
                 recursive_sort_trades(_trade.trades)
 
         recursive_sort_trades(self.trades)
@@ -561,6 +562,13 @@ class XMLParser:
                 name=area.name, description=area.description, lines=lines_dict
             )
 
+        # {group address: communication object ids}
+        linked_com_objects: dict[str, list[str]] = {}
+        for com_object_id, linked_com_object in communication_objects.items():
+            # an object may list the same address more than once
+            for address in dict.fromkeys(linked_com_object["group_address_links"]):
+                linked_com_objects.setdefault(address, []).append(com_object_id)
+
         group_address_dict: dict[str, GroupAddress] = {
             group_address.address: GroupAddress(
                 name=group_address.name,
@@ -570,11 +578,9 @@ class XMLParser:
                 project_uid=group_address.project_uid,
                 dpt=group_address.dpt,
                 data_secure=bool(group_address.data_secure_key),
-                communication_object_ids=[
-                    com_object_id
-                    for com_object_id, com_object in communication_objects.items()
-                    if group_address.address in com_object["group_address_links"]
-                ],
+                communication_object_ids=linked_com_objects.get(
+                    group_address.address, []
+                ),
                 description=group_address.description,
                 comment=html.unescape(
                     rtf_to_text(group_address.comment),  # type: ignore[no-untyped-call]

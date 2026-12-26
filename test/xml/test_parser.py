@@ -14,7 +14,13 @@ from xknxproject.loader import (
     KNXMasterLoader,
     ProjectLoader,
 )
-from xknxproject.models import ParameterInstanceRef, Product, SpaceType, XMLSpace
+from xknxproject.models import (
+    ParameterInstanceRef,
+    Product,
+    SpaceType,
+    XMLSpace,
+    XMLTrade,
+)
 from xknxproject.xml.parser import (
     XMLParser,
     _recursive_convert_spaces,
@@ -170,6 +176,63 @@ def _space(
         devices=devices,
         functions=[],
     )
+
+
+def test_devices_of_spaces_and_trades_are_sorted_by_number() -> None:
+    """Devices are in the order of their addresses, not of the text of these."""
+    unsorted = ["1.1.10", "1.1.2", "10.1.1", "1.10.1", "2.1.1", "1.1.1"]
+    expected = ["1.1.1", "1.1.2", "1.1.10", "1.10.1", "2.1.1", "10.1.1"]
+    inner_space = _space("P-1_BP-2", "Room", unsorted.copy(), [])
+    inner_trade, outer_trade = (
+        XMLTrade(
+            identifier=identifier,
+            name="",
+            number="",
+            description="",
+            project_uid=None,
+            trades=[],
+            devices=unsorted.copy(),
+        )
+        for identifier in ("P-1_T-2", "P-1_T-1")
+    )
+    outer_trade.trades.append(inner_trade)
+    parser = XMLParser(Mock(spec=KNXProjContents))
+    parser.spaces = [_space("P-1_BP-1", "Floor", unsorted.copy(), [inner_space])]
+    parser.trades = [outer_trade]
+
+    parser._sort()
+
+    assert parser.spaces[0].devices == expected
+    assert inner_space.devices == expected
+    assert outer_trade.devices == expected
+    assert inner_trade.devices == expected
+
+
+def test_group_addresses_list_each_linked_object_once() -> None:
+    """Group addresses list their objects in the order of these, without duplicates."""
+    with extract(xknx_test_project_module_defs) as knx_project_contents:
+        parser = XMLParser(knx_project_contents)
+        parser.parse()
+    linked = next(
+        com_object
+        for device in parser.devices
+        for com_object in device.com_object_instance_refs
+        if com_object.links
+    )
+    linked.links = linked.links * 2
+
+    project = parser._transform()
+
+    com_objects = project["communication_objects"]
+    assert any(
+        ga["communication_object_ids"] for ga in project["group_addresses"].values()
+    )
+    for address, group_address in project["group_addresses"].items():
+        assert group_address["communication_object_ids"] == [
+            com_object_id
+            for com_object_id, com_object in com_objects.items()
+            if address in com_object["group_address_links"]
+        ]
 
 
 def test_sibling_space_name_collision_warns(caplog: pytest.LogCaptureFixture) -> None:
