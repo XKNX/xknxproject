@@ -113,6 +113,44 @@ def test_module_argument_replace(
 
 
 @pytest.mark.parametrize(
+    ("text", "instance_ref", "expected"),
+    [
+        ("Valve 1 ({{131:Name}}) - Input", "O-21_R-23", "Valve 1 (Bath) - Input"),
+        ("Valve 1 ({{131}}) - Input", "O-21_R-23", "Valve 1 (Bath) - Input"),
+        # an empty value and a parameter the project does not list show the default
+        ("Valve 2 ({{139:Name}})", "O-21_R-23", "Valve 2 (Name)"),
+        ("Valve 3 ({{140:Name}})", "O-21_R-23", "Valve 3 (Name)"),
+        ("Channel A: {{140}}", "O-21_R-23", "Channel A: "),
+        # the whole number has to match
+        ("{{31:Name}}", "O-21_R-23", "Name"),
+        # the parameter of the module instance goes before that of the application
+        ("{{7:Name}}", "O-21_R-23", "Application"),
+        ("{{7:Name}}", "MD-1_M-1_MI-1_O-2-0_R-1", "Module 1"),
+        ("{{7:Name}}", "MD-1_M-2_MI-1_O-2-0_R-1", "Application"),
+        ("{{131:Name}}", "MD-1_M-1_MI-1_O-2-0_R-1", "Bath"),
+        # other placeholders stay
+        ("{{0:default}} {{0}} {{ChNo}}", "O-21_R-23", "{{0:default}} {{0}} {{ChNo}}"),
+    ],
+)
+def test_numbered_parameter_replace(
+    text: str, instance_ref: str, expected: str
+) -> None:
+    """Test numbered_parameter_replace."""
+    parameters = {
+        ref_id: ParameterInstanceRef(ref_id, value)
+        for ref_id, value in (
+            ("M-0004_A-20D3-11-C67C_P-467_R-131", "Bath"),
+            ("M-0004_A-20D3-11-C67C_P-468_R-139", ""),
+            ("M-0004_A-20D3-11-C67C_MD-1_M-1_MI-1_P-1_R-7", "Module 1"),
+            ("M-0004_A-20D3-11-C67C_UP-9_R-7", "Application"),
+        )
+    }
+    assert (
+        util.numbered_parameter_replace(text, instance_ref, "O", parameters) == expected
+    )
+
+
+@pytest.mark.parametrize(
     ("text", "search_id", "expected"),
     [
         ("CH-4", "CH", "CH-4"),
