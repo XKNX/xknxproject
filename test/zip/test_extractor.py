@@ -1,8 +1,8 @@
 """Test reading KNX projects."""
 
+from importlib.resources.abc import Traversable
 from pathlib import Path
 import struct
-import sys
 import zipfile
 
 import pytest
@@ -19,11 +19,6 @@ from xknxproject.zip.extractor import (
     _find_project,
     _generate_ets6_zip_password,
 )
-
-if sys.version_info >= (3, 11):
-    from importlib.resources.abc import Traversable
-else:
-    from importlib.abc import Traversable
 
 from .. import RESOURCES_PATH
 
