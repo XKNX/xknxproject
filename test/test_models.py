@@ -9,6 +9,7 @@ from xknxproject.models import (
     ComObject,
     ComObjectInstanceRef,
     ComObjectRef,
+    KNXMasterData,
 )
 
 
@@ -142,3 +143,30 @@ def test_instance_texts_of_the_program_replace_module_arguments() -> None:
     assert instance.function_text == "Reference B"
     # the program stays unchanged for other instances
     assert com_object_ref.function_text == "Reference {{ChNo}}"
+
+
+@pytest.mark.parametrize(
+    ("usage", "expected"),
+    [
+        ("SU-1", "Küche"),
+        ("tag:kitchen", "Küche"),
+        ("tag:hall", "Hallway"),  # no translation
+        ("tag:hallway", "Corridor"),
+        ("tag:familyHouse", ""),  # for buildings, not in the master data
+        ("SU-99", ""),
+    ],
+)
+def test_space_usage_name(usage: str, expected: str) -> None:
+    """The usage of a space is named for master data ids and for tags of ETS 6.4."""
+    knx_master_data = KNXMasterData(
+        function_type_names={},
+        manufacturer_names={},
+        space_usage_mapping={
+            "SU-1": "Kitchen",
+            "SU-8": "Hallway",
+            "SU-9": "Corridor",
+        },
+        translations={"SU-1": {"Text": "Küche"}},
+    )
+
+    assert knx_master_data.get_space_usage_name(usage) == expected
