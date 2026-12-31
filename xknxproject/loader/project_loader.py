@@ -96,9 +96,8 @@ class ProjectLoader:
                 for line in area.lines:
                     devices.extend(line.devices)
 
-            # ETS4 has a different naming for locations than ETS5/6
             element_name = (
-                "Buildings" if knx_proj_contents.is_ets4_project() else "Locations"
+                "Buildings" if knx_proj_contents.uses_building_parts() else "Locations"
             )
 
             location_loader = _LocationLoader(
@@ -547,7 +546,7 @@ class _LocationLoader:
         """Initialize the LocationLoader."""
         self.knx_master_data = knx_master_data
         self._element_name = (
-            "BuildingPart" if knx_proj_contents.is_ets4_project() else "Space"
+            "BuildingPart" if knx_proj_contents.uses_building_parts() else "Space"
         )
         # keyed by the device instance Id, which DeviceInstanceRef refers to; an
         # individual address is not unique in a project with an address conflict
