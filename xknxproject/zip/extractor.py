@@ -6,30 +6,29 @@ import base64
 from collections.abc import Iterator
 from contextlib import contextmanager
 import hashlib
+from importlib.resources.abc import Traversable
 import io
 import logging
+import os
 from pathlib import Path
 import re
-import sys
 from typing import IO, Any, Literal, overload
 from zipfile import BadZipFile, Path as ZipPath, ZipFile, ZipInfo
 import zlib
 
 import pyzipper
 
-from xknxproject.const import ETS_4_2_SCHEMA_VERSION, ETS_6_SCHEMA_VERSION
+from xknxproject.const import (
+    ETS_4_2_SCHEMA_VERSION,
+    ETS_5_6_SCHEMA_VERSION,
+    ETS_6_SCHEMA_VERSION,
+)
 from xknxproject.exceptions import (
     InvalidPasswordException,
     InvalidProjectArchive,
     ProjectNotFoundException,
     UnexpectedFileContent,
 )
-
-if sys.version_info >= (3, 11):
-    from importlib.resources.abc import Traversable
-else:
-    # the location before Python 3.11
-    from importlib.abc import Traversable  # pylint: disable=deprecated-class
 
 _LOGGER = logging.getLogger("xknxproject.log")
 
@@ -58,6 +57,14 @@ class KNXProjContents:
     def is_ets4_project(self) -> bool:
         """Check if the project is an ETS4 project."""
         return self.schema_version <= ETS_4_2_SCHEMA_VERSION
+
+    def uses_building_parts(self) -> bool:
+        """
+        Check if locations are stored as `Buildings` / `BuildingPart`.
+
+        ETS 5.6 (schema version 14) renamed them to `Locations` / `Space`.
+        """
+        return self.schema_version < ETS_5_6_SCHEMA_VERSION
 
     def open_project_0(self) -> IO[bytes]:
         """Open the project 0.xml file."""
@@ -91,9 +98,12 @@ class ArchivePath(Traversable):
         """Return the last part of the path."""
         return self._at.rpartition("/")[2]
 
-    def joinpath(self, *descendants: str) -> ArchivePath:
+    def joinpath(self, *descendants: str | os.PathLike[str]) -> ArchivePath:
         """Return the path of `descendants` in this folder."""
-        return ArchivePath(self._archive, "/".join((self._at, *descendants)))
+        return ArchivePath(
+            self._archive,
+            "/".join((self._at, *(os.fspath(part) for part in descendants))),
+        )
 
     def __repr__(self) -> str:
         """Return a representation of the path."""
@@ -147,7 +157,8 @@ class ArchivePath(Traversable):
     @overload
     def open(self, mode: Literal["rb"]) -> IO[bytes]: ...
 
-    def open(
+    # only the arguments used for reading an archive are supported
+    def open(  # pylint: disable=arguments-differ
         self,
         mode: str = "r",
         *,
@@ -188,19 +199,13 @@ def extract(
     _LOGGER.debug('Opening KNX Project file "%s"', archive_path)
     try:
         with ZipFile(archive_path, mode="r") as zip_archive:
-            project_id = _get_project_id(zip_archive)
+            project_id, password_protected = _find_project(zip_archive)
             xml_namespace = _get_xml_namespace(zip_archive)
-
-            password_protected: bool
-            try:
-                protected_info = zip_archive.getinfo(name=project_id + ".zip")
-            except KeyError:
-                _LOGGER.debug("Project %s is not password protected", project_id)
-                password_protected = False
-                # move yield out of except block to clear exception context
-            else:
-                _LOGGER.debug("Project %s is password protected", project_id)
-                password_protected = True
+            _LOGGER.debug(
+                "Project %s is %spassword protected",
+                project_id,
+                "" if password_protected else "not ",
+            )
 
             if not password_protected:
                 yield KNXProjContents(
@@ -213,7 +218,10 @@ def extract(
             # Password protected project
             schema_version = _get_schema_version(xml_namespace)
             with _extract_protected_project_file(
-                zip_archive, protected_info, password, schema_version
+                zip_archive,
+                zip_archive.getinfo(f"{project_id}.zip"),
+                password,
+                schema_version,
             ) as project_zip:
                 # ZipPath is not supported by pyzipper thus KNXProjContents
                 # uses an ArchivePath for the project folder
@@ -245,13 +253,31 @@ def extract(
         ) from exception
 
 
-def _get_project_id(zip_archive: ZipFile) -> str:
-    """Get the project id."""
-    for info in zip_archive.infolist():
-        if info.filename.startswith("P-") and info.filename.endswith(".signature"):
-            return info.filename.removesuffix(".signature")
+# the project folder "P-XXXX/..." or its protected form - the archive "P-XXXX.zip"
+_PROJECT_PATTERN = re.compile(r"(P-[^/.]+)(/|\.zip$)")
 
-    raise ProjectNotFoundException("Signature file not found.")
+
+def _find_project(zip_archive: ZipFile) -> tuple[str, bool]:
+    """
+    Return the project id and whether the project is password protected.
+
+    A protected project is stored as a nested archive "P-XXXX.zip", an
+    unprotected one as a folder "P-XXXX/". The signature file "P-XXXX.signature"
+    is not considered - it is only needed by ETS to import a project, so files
+    written by other tools may not have one.
+    """
+    unprotected_id: str | None = None
+    for filename in zip_archive.namelist():
+        if not (match := _PROJECT_PATTERN.match(filename)):
+            continue
+        if match.group(2) != "/":
+            return match.group(1), True
+        if unprotected_id is None:
+            unprotected_id = match.group(1)
+
+    if unprotected_id is None:
+        raise ProjectNotFoundException("Project not found in archive.")
+    return unprotected_id, False
 
 
 @contextmanager
