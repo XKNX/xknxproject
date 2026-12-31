@@ -1403,8 +1403,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/0/2": {
@@ -1423,8 +1423,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/0/3": {
@@ -1443,8 +1443,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/1/1": {
@@ -1463,8 +1463,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/1/2": {
@@ -1483,8 +1483,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/2/2": {
@@ -1503,8 +1503,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/0": {
@@ -1523,8 +1523,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/1": {
@@ -1543,8 +1543,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/2": {
@@ -1563,8 +1563,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/3": {
@@ -1583,8 +1583,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/4": {
@@ -1603,8 +1603,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/5": {
@@ -1623,8 +1623,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/6": {
@@ -1643,8 +1643,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/7": {
@@ -1663,8 +1663,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/8": {
@@ -1683,8 +1683,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/9": {
@@ -1703,8 +1703,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/10": {
@@ -1723,8 +1723,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/11": {
@@ -1743,8 +1743,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/12": {
@@ -1763,8 +1763,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/13": {
@@ -1783,8 +1783,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/14": {
@@ -1803,8 +1803,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/15": {
@@ -1823,8 +1823,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/16": {
@@ -1843,8 +1843,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/6/17": {
@@ -1863,8 +1863,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/7/2": {
@@ -1885,8 +1885,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     }
   },

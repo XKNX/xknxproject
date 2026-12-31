@@ -74,8 +74,8 @@
       "communication_object_ids": [],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "1/1": {
@@ -89,8 +89,8 @@
       "communication_object_ids": [],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     }
   },

@@ -279,8 +279,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/0/2": {
@@ -300,8 +300,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/0/3": {
@@ -321,8 +321,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     }
   },

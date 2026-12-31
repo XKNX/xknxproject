@@ -171,8 +171,8 @@ class _GroupAddressLoader:
             data_secure_key=group_address_element.get("Key"),
             comment=group_address_element.get("Comment", ""),
             style=group_address_style,
-            central=group_address_element.get("Central") == "true",
-            global_=group_address_element.get("Global") == "true",
+            is_central=group_address_element.get("Central") == "true",
+            is_global=group_address_element.get("Global") == "true",
             security=group_address_element.get("Security", "Auto"),
         )
 
@@ -363,7 +363,7 @@ class _TopologyLoader:
         if ip_config_element is None:
             return None
         return IPConfig(
-            assign=ip_config_element.get("Assign", "Auto"),
+            assign=ip_config_element.get("Assign", "Auto"),  # type: ignore[typeddict-item]
             ip_address=ip_config_element.get("IPAddress"),
             subnet_mask=ip_config_element.get("SubnetMask"),
             default_gateway=ip_config_element.get("DefaultGateway"),

@@ -489,7 +489,8 @@ class XMLParser:
                         read_on_init=com_object.read_on_init_flag,  # type: ignore[typeddict-item]
                         transmit=com_object.transmit_flag,  # type: ignore[typeddict-item]
                     ),
-                    priority=com_object.priority,  # type: ignore[typeddict-item]
+                    # not resolved when the application program is missing
+                    priority=com_object.priority or "Low",  # type: ignore[typeddict-item]
                     group_address_links=group_address_links,
                     dpas=com_object.dpas,
                     text_parameter=_text_parameter(
@@ -594,9 +595,9 @@ class XMLParser:
                 ],
                 description=group_address.description,
                 comment=_comment_text(group_address.comment),
-                central=group_address.central,
-                global_=group_address.global_,
-                security=group_address.security,
+                is_central=group_address.is_central,
+                is_global=group_address.is_global,
+                security=group_address.security,  # type: ignore[typeddict-item]
             )
             for group_address in self.group_addresses
         }

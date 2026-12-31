@@ -416,11 +416,11 @@ def test_project_details(tmp_path: Path) -> None:
     assert function["comment"] == "Dimmed in the evening\n"
 
     group_addresses = project["group_addresses"]
-    assert group_addresses["0/0/1"]["central"] is True
-    assert group_addresses["0/0/1"]["global_"] is True
+    assert group_addresses["0/0/1"]["is_central"] is True
+    assert group_addresses["0/0/1"]["is_global"] is True
     assert group_addresses["0/0/1"]["security"] == "Off"
-    assert group_addresses["0/0/2"]["central"] is False
-    assert group_addresses["0/0/2"]["global_"] is False
+    assert group_addresses["0/0/2"]["is_central"] is False
+    assert group_addresses["0/0/2"]["is_global"] is False
     assert group_addresses["0/0/2"]["security"] == "Auto"
 
     assert project["topology"]["1"]["comment"] == "Area comment"
@@ -506,3 +506,21 @@ def test_communication_object_priority(tmp_path: Path) -> None:
     assert objects["1.1.1/MD-2_M-2_MI-1_O-2-1_R-1"]["priority"] == "High"
     assert objects["1.1.1/MD-2_M-1_MI-1_O-2-1_R-1"]["priority"] == "Low"
     assert objects["1.1.1/MD-2_M-1_MI-1_O-2-2_R-3"]["priority"] == "Low"
+
+
+def test_communication_object_priority_without_application(tmp_path: Path) -> None:
+    """The priority has its default when the application program is not known."""
+    source = RESOURCES_PATH / "module-definition-test.knxproj"
+    project_member = "P-0810/0.xml"
+    with zipfile.ZipFile(source) as archive:
+        instances = archive.read(project_member)
+    modified = copy_project_with_member(
+        source,
+        tmp_path / "no_application.knxproj",
+        project_member,
+        re.sub(rb' Hardware2ProgramRefId="[^"]*"', b"", instances),
+    )
+    project = XKNXProj(modified, language="De").parse()
+
+    assert project["devices"]["1.1.1"]["application"] is None
+    assert project["communication_objects"]["1.1.1/O-334_R-21"]["priority"] == "Low"

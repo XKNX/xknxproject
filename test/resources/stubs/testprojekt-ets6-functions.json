@@ -70,8 +70,8 @@
       "communication_object_ids": [],
       "description": "Livingroom LivingroomLight",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "0/0/2": {
@@ -88,8 +88,8 @@
       "communication_object_ids": [],
       "description": "Livingroom LivingroomLight",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     }
   },

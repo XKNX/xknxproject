@@ -42,7 +42,7 @@ class CommunicationObject(TypedDict):
     object_size: str
     group_address_links: list[str]
     flags: Flags
-    priority: str  # "Low", "High" or "Alert"
+    priority: Literal["Low", "High", "Alert"]
     dpas: list[str] | None
     # the parameter filling "{{0}}" of the text. A hint for grouping, not a
     # channel: a channel may use several parameters, and a parameter may serve
@@ -119,7 +119,7 @@ class Device(TypedDict):
 class IPConfig(TypedDict):
     """IP configuration of a device."""
 
-    assign: str  # "Fixed" or "Auto" (default)
+    assign: Literal["Fixed", "Auto"]  # default "Auto"
     ip_address: str | None
     subnet_mask: str | None
     default_gateway: str | None
@@ -183,9 +183,9 @@ class GroupAddress(TypedDict):
     communication_object_ids: list[str]
     description: str
     comment: str
-    central: bool
-    global_: bool  # "Global" attribute
-    security: str  # "Auto" (default), "On" or "Off"
+    is_central: bool
+    is_global: bool
+    security: Literal["Auto", "On", "Off"]  # default "Auto"
 
 
 class GroupRange(TypedDict):

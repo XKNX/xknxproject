@@ -913,8 +913,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "1/0/1": {
@@ -933,8 +933,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "1/0/2": {
@@ -953,8 +953,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "1/0/3": {
@@ -973,8 +973,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "1/0/4": {
@@ -993,8 +993,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "1/0/5": {
@@ -1013,8 +1013,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "2/0/0": {
@@ -1033,8 +1033,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "2/0/1": {
@@ -1053,8 +1053,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "2/0/6": {
@@ -1073,8 +1073,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "2/1/1": {
@@ -1088,8 +1088,8 @@
       "communication_object_ids": [],
       "description": "no dpt",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "2/1/2": {
@@ -1106,8 +1106,8 @@
       "communication_object_ids": [],
       "description": "temperature",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "2/1/10": {
@@ -1126,8 +1126,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "2/1/21": {
@@ -1146,8 +1146,8 @@
       ],
       "description": "multiple DPT 9 in 1 CO",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "2/1/22": {
@@ -1167,8 +1167,8 @@
       ],
       "description": "multiple DPT 9 and not defined in COs",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "2/1/23": {
@@ -1188,8 +1188,8 @@
       ],
       "description": "DPT 9 generic and multiple in COs",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "7/0/0": {
@@ -1208,8 +1208,8 @@
       ],
       "description": "security: off (inherited from middle group)",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "7/1/0": {
@@ -1228,8 +1228,8 @@
       ],
       "description": "security: auto",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     },
     "7/1/1": {
@@ -1248,8 +1248,8 @@
       ],
       "description": "security: on",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "On"
     },
     "7/1/2": {
@@ -1269,8 +1269,8 @@
       ],
       "description": "",
       "comment": "",
-      "central": false,
-      "global_": false,
+      "is_central": false,
+      "is_global": false,
       "security": "Auto"
     }
   },

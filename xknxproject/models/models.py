@@ -32,8 +32,8 @@ class XMLGroupAddress:
         data_secure_key: str | None,
         comment: str,
         style: GroupAddressStyle,
-        central: bool = False,
-        global_: bool = False,
+        is_central: bool = False,
+        is_global: bool = False,
         security: str = "Auto",
     ) -> None:
         """Initialize a group address."""
@@ -46,8 +46,8 @@ class XMLGroupAddress:
         self.data_secure_key = data_secure_key  # Key as base64 encoded string or None
         self.comment = comment
         self.style = style
-        self.central = central  # "Central"
-        self.global_ = global_  # "Global"
+        self.is_central = is_central  # "Central"
+        self.is_global = is_global  # "Global"
         self.security = security  # "Security" - Auto, On or Off
         self.address = XMLGroupAddress.str_address(self.raw_address, self.style)
 
