@@ -10,7 +10,7 @@ import re
 from xknxproject import util
 from xknxproject.exceptions import UnexpectedDataError
 from xknxproject.models.knxproject import DPTType, ModuleInstanceInfos
-from xknxproject.models.static import GroupAddressStyle, SpaceType
+from xknxproject.models.static import SPACE_USAGE_TAGS, GroupAddressStyle, SpaceType
 from xknxproject.zip import KNXProjContents
 
 _LOGGER = logging.getLogger("xknxproject.log")
@@ -1091,7 +1091,8 @@ class KNXMasterData:
         return self.function_type_names.get(function_type_id, "")
 
     def get_space_usage_name(self, space_usage_id: str) -> str:
-        """Get space usage name from space usage id."""
+        """Get space usage name from space usage id or tag (ETS 6.4)."""
+        space_usage_id = SPACE_USAGE_TAGS.get(space_usage_id, space_usage_id)
         if translated := self._get_translation_item(space_usage_id):
             return translated
         return self.space_usage_mapping.get(space_usage_id, "")
@@ -1104,8 +1105,8 @@ class XMLSpace:
     identifier: str
     name: str
     space_type: SpaceType
-    usage_id: str | None  # SU-<int> resolved from knx_master.xml (with translation)
-    usage_text: str  # default to "" - translated
+    usage_id: str | None  # as in the project: SU-<int> or tag:<name> (ETS 6.4)
+    usage_text: str  # from knx_master.xml, default to "" - translated
     number: str  # default to ""
     description: str  # default to ""
     project_uid: int | None
