@@ -667,24 +667,18 @@ class ComObjectInstanceRef:
         """Fill missing information with information parsed from the application program."""
         if self.name is None and com_object.name is not None:
             self.name = util.module_argument_replace(com_object.name, module_arguments)
-        if self.text is None:
-            # the text parameter template replaces module arguments itself
-            text = (
-                com_object.com_object_ref_text_with_paramter(
-                    com_object_instance_ref_id=self.ref_id,
-                    instance_parameters=parameters,
-                    module_arguments=module_arguments,
-                )
-                if isinstance(com_object, ComObjectRef)
-                else None
+        if self.text is None and com_object.text is not None:
+            # the text parameter is named by the ComObjectRef, but fills the text of
+            # its ComObject too. Its value goes last: it is no template itself.
+            self.text = util.text_parameter_template_replace(
+                util.numbered_parameter_replace(
+                    util.module_argument_replace(com_object.text, module_arguments),
+                    instance_ref=self.ref_id,
+                    instance_next_id="O",
+                    parameters=parameters,
+                ),
+                parameter=self.text_parameter,
             )
-            if not text:
-                text = (
-                    util.module_argument_replace(com_object.text, module_arguments)
-                    if com_object.text is not None
-                    else None
-                )
-            self.text = text
         if self.function_text is None and com_object.function_text is not None:
             self.function_text = util.module_argument_replace(
                 com_object.function_text, module_arguments
@@ -1037,30 +1031,6 @@ class ComObjectRef:
             instance_ref=com_object_instance_ref_id,
             instance_next_id="O",
             text_parameter_ref_id=self.text_parameter_ref_id,
-        )
-
-    def com_object_ref_text_with_paramter(
-        self,
-        com_object_instance_ref_id: str,
-        instance_parameters: dict[str, ParameterInstanceRef],
-        module_arguments: dict[str, str],
-    ) -> str | None:
-        """Return the text with module arguments and text parameter replaced, if it has a parameter."""
-        parameter_instance_ref = self.text_parameter_instance_ref_id(
-            com_object_instance_ref_id
-        )
-        if not self.text or parameter_instance_ref is None:
-            return None
-        parameter = instance_parameters.get(parameter_instance_ref)
-        if parameter is None:
-            _LOGGER.debug(
-                "ParameterInstanceRef %s for ComObjectRef %s not found.",
-                parameter_instance_ref,
-                self.identifier,
-            )
-        return util.text_parameter_template_replace(
-            util.module_argument_replace(self.text, module_arguments),
-            parameter=parameter,
         )
 
 

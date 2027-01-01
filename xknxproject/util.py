@@ -164,6 +164,43 @@ def module_argument_replace(text: str, arguments: Mapping[str, str]) -> str:
     )
 
 
+def numbered_parameter_replace(
+    text: str,
+    instance_ref: str,
+    instance_next_id: str,
+    parameters: Mapping[str, ParameterInstanceRef],
+) -> str:
+    """
+    Replace placeholders "{{131}}" / "{{131:default}}" with parameter values.
+
+    text: text of a communication object
+    instance_ref: reference holding the module instance, if any
+    instance_next_id: search term after module definitions. Eg. "O" for objects
+    parameters: parameter instances of the device by ref id
+
+    The number is that of the ParameterRef ("..._P-467_R-131"), looked up in the
+    module instance first, then in the application. Like for the text parameter
+    "{{0}}", the default is used for an empty value and for a parameter the project
+    does not list. "{{0}}" itself stays, see `text_parameter_template_replace`.
+    """
+    if "{{" not in text:
+        return text
+    module_part = get_module_instance_part(instance_ref, next_id=instance_next_id)
+
+    def _replace(matchobj: re.Match[str]) -> str:
+        parameter_ref = rf"U?P-[^_]+_R-{matchobj.group(1)}"
+        patterns = [rf"(?!.*_MD-).*_{parameter_ref}"]
+        if module_part:
+            patterns.insert(0, rf".*_{re.escape(module_part)}_{parameter_ref}")
+        for pattern in patterns:
+            for ref_id, parameter in parameters.items():
+                if re.fullmatch(pattern, ref_id):
+                    return parameter.value or matchobj.group(2) or ""
+        return matchobj.group(2) or ""
+
+    return re.sub(r"{{([1-9]\d*)(?::([^{}]*))?}}", _replace, text)
+
+
 def strip_module_instance(text: str, search_id: str) -> str:
     """
     Remove module and module instance from text, keep module definition and rest.

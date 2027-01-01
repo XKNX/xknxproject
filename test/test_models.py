@@ -9,6 +9,7 @@ from xknxproject.models import (
     ComObject,
     ComObjectInstanceRef,
     ComObjectRef,
+    ParameterInstanceRef,
 )
 
 
@@ -40,7 +41,10 @@ def _instance(
 
 
 def _com_object_ref(
-    name: str | None, text: str | None, function_text: str | None
+    name: str | None,
+    text: str | None,
+    function_text: str | None,
+    text_parameter_ref_id: str | None = None,
 ) -> ComObjectRef:
     return ComObjectRef(
         identifier="A_MD-1_O-1_R-1",
@@ -56,16 +60,16 @@ def _com_object_ref(
         update_flag=None,
         read_on_init_flag=None,
         datapoint_types=[],
-        text_parameter_ref_id=None,
+        text_parameter_ref_id=text_parameter_ref_id,
         semantics=None,
     )
 
 
-def _com_object() -> ComObject:
+def _com_object(text: str = "Text {{ChNo}}") -> ComObject:
     return ComObject(
         identifier="A_MD-1_O-1",
         name="Object {{ChNo}}",
-        text="Text {{ChNo}}",
+        text=text,
         number=1,
         function_text="Function {{ChNo}}",
         object_size="1 Bit",
@@ -142,3 +146,75 @@ def test_instance_texts_of_the_program_replace_module_arguments() -> None:
     assert instance.function_text == "Reference B"
     # the program stays unchanged for other instances
     assert com_object_ref.function_text == "Reference {{ChNo}}"
+
+
+@pytest.mark.parametrize(
+    ("ref_text", "object_text"),
+    [
+        pytest.param("Channel A: {{0:unnamed}}", "Object", id="com_object_ref"),
+        # the ComObjectRef names the parameter, the text is that of its ComObject
+        pytest.param(None, "Channel A: {{0:unnamed}}", id="com_object"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("Kitchen", "Channel A: Kitchen"),
+        ("", "Channel A: unnamed"),
+        (None, "Channel A: unnamed"),
+    ],
+)
+def test_text_parameter_fills_the_text(
+    ref_text: str | None, object_text: str, value: str | None, expected: str
+) -> None:
+    """The text parameter fills the text of the ComObjectRef or of its ComObject."""
+    instance = _instance()
+    parameter_ref_id = "A_MD-1_M-1_MI-1_P-1_R-1"
+
+    instance.merge_application_program_info(
+        _application(
+            _com_object_ref(None, ref_text, None, "A_MD-1_P-1_R-1"),
+            _com_object(object_text),
+        ),
+        {parameter_ref_id: ParameterInstanceRef(parameter_ref_id, value)},
+        {},
+    )
+
+    assert instance.text == expected
+
+
+def test_text_parameter_without_value_leaves_no_placeholder() -> None:
+    """A text of only the text parameter is empty when the project has no value."""
+    instance = _instance()
+
+    instance.merge_application_program_info(
+        _application(
+            _com_object_ref(None, "{{0}}", None, "A_MD-1_P-1_R-1"), _com_object()
+        ),
+        {},
+        {},
+    )
+
+    assert instance.text == ""
+
+
+@pytest.mark.parametrize(
+    ("ref_text", "object_text"),
+    [
+        pytest.param("Valve 1 ({{131:Name}})", "Object", id="com_object_ref"),
+        pytest.param(None, "Valve 1 ({{131:Name}})", id="com_object"),
+    ],
+)
+def test_text_with_the_value_of_a_numbered_parameter(
+    ref_text: str | None, object_text: str
+) -> None:
+    """A placeholder with a number shows the parameter having this number."""
+    instance = _instance()
+
+    instance.merge_application_program_info(
+        _application(_com_object_ref(None, ref_text, None), _com_object(object_text)),
+        {"A_P-467_R-131": ParameterInstanceRef("A_P-467_R-131", "Bath")},
+        {},
+    )
+
+    assert instance.text == "Valve 1 (Bath)"
