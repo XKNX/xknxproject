@@ -57,6 +57,23 @@ from xknxproject.zip.extractor import KNXProjContents
 _LOGGER = logging.getLogger("xknxproject.log")
 
 
+def _comment_text(comment: str, address: str) -> str:
+    """
+    Convert the comment of a group address or range from RTF to plain text.
+
+    A comment is no reason to fail parsing the whole project: a byte missing in its
+    code page is replaced, and a comment that can not be converted is left out.
+    """
+    try:
+        text: str = rtf_to_text(comment, errors="replace")  # type: ignore[no-untyped-call]
+    except (LookupError, OverflowError, TypeError, ValueError) as err:
+        _LOGGER.warning("Could not read the comment of %s: %r", address, err)
+        return ""
+    # RTF holds characters like emojis as two surrogates, which UTF-8 can not encode
+    text = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+    return html.unescape(text)
+
+
 def _text_parameter(
     parameter: ParameterInstanceRef | None, application_program_ref: str | None
 ) -> TextParameter | None:
@@ -258,9 +275,7 @@ def _recursive_convert_group_range(
                 XMLGroupAddress.str_address(ga, group_address_style)
                 for ga in group_range.group_addresses
             ],
-            comment=html.unescape(
-                rtf_to_text(group_range.comment),  # type: ignore[no-untyped-call]
-            ),
+            comment=_comment_text(group_range.comment, group_range.str_address()),
             group_ranges=_recursive_convert_group_range(
                 group_range.group_ranges,
                 group_address_style,
@@ -576,9 +591,7 @@ class XMLParser:
                     if group_address.address in com_object["group_address_links"]
                 ],
                 description=group_address.description,
-                comment=html.unescape(
-                    rtf_to_text(group_address.comment),  # type: ignore[no-untyped-call]
-                ),
+                comment=_comment_text(group_address.comment, group_address.address),
             )
             for group_address in self.group_addresses
         }

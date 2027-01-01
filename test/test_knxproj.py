@@ -358,3 +358,26 @@ def test_text_parameters_of_a_program_without_channels(tmp_path: Path) -> None:
         "1.1.5/O-101_R-1578": None,
         "1.1.5/O-4_R-1417": None,
     }
+
+
+def test_unusual_comments_do_not_stop_parsing(tmp_path: Path) -> None:
+    """Comments of group addresses and ranges never prevent reading the project."""
+    source = RESOURCES_PATH / "xknx_test_project_no_password.knxproj"
+    with zipfile.ZipFile(source) as archive:
+        (member,) = (name for name in archive.namelist() if name.endswith("/0.xml"))
+        content = archive.read(member)
+    emoji = rb"{\rtf1\ansi\uc1 \u-10179?\u-8704?}"
+    unreadable = rb"{\rtf1\ansi\uc}"
+    content = content.replace(
+        b"<GroupRange ", b'<GroupRange Comment="' + unreadable + b'" ', 1
+    ).replace(b"<GroupAddress ", b'<GroupAddress Comment="' + emoji + b'" ', 1)
+    modified = copy_project_with_member(
+        source, tmp_path / "comments.knxproj", member, content
+    )
+
+    project = XKNXProj(modified).parse()
+
+    comments = [ga["comment"] for ga in project["group_addresses"].values()]
+    assert "\U0001f600" in comments
+    # the result can be stored as UTF-8
+    json.dumps(project, ensure_ascii=False).encode()
